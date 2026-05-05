@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TransitQ - User Dashboard</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <style>
+    .nav-tab { transition: all 0.3s ease; }
+    .nav-tab.active { background: linear-gradient(135deg, #2563eb, #1e40af); color: white; }
+    .card-hover { transition: transform 0.2s, box-shadow 0.2s; }
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); }
+    .seat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(65px, 1fr));
+      gap: 10px;
+    }
+    .seat-btn {
+      padding: 12px;
+      border-radius: 10px;
+      font-weight: bold;
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    .seat-btn:hover { transform: scale(1.05); }
+    .seat-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .booking-card {
+      transition: all 0.3s ease;
+      border-left: 4px solid #10b981;
+    }
+    .booking-card:hover { transform: translateY(-3px); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); }
+    .payment-modal { transition: all 0.3s ease; }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+
+  <!-- Header -->
+  <div class="bg-gradient-to-r from-blue-800 to-indigo-900 shadow-lg sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-4">
+      <div class="flex justify-between items-center">
+        <div class="flex items-center gap-3">
+          <i class="fas fa-bus-alt text-white text-2xl"></i>
+          <h1 class="text-white text-2xl font-bold">TransitQ</h1>
+        </div>
+        <div class="flex items-center gap-4">
+          <div class="text-right text-white">
+            <p id="userName" class="text-sm font-semibold"></p>
+            <p id="userEmail" class="text-xs text-blue-200"></p>
+          </div>
+          <button id="logoutBtn" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition">
+            <i class="fas fa-sign-out-alt mr-2"></i>Logout
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Navigation Tabs -->
+  <div class="max-w-7xl mx-auto px-4 mt-6">
+    <div class="flex flex-wrap gap-2 border-b">
+      <button onclick="showTab('search')" id="tab-search" class="nav-tab px-6 py-3 rounded-t-lg font-semibold flex items-center gap-2 active bg-blue-600 text-white">
+        <i class="fas fa-search"></i> Search Buses
+      </button>
+      <button onclick="showTab('mybookings')" id="tab-mybookings" class="nav-tab px-6 py-3 rounded-t-lg font-semibold flex items-center gap-2 hover:bg-gray-200">
+        <i class="fas fa-ticket-alt"></i> My Bookings
+        <span id="bookingBadge" class="ml-1 bg-red-500 text-white text-xs rounded-full px-2 py-0.5 hidden">0</span>
+      </button>
+      <button onclick="showTab('livetracking')" id="tab-livetracking" class="nav-tab px-6 py-3 rounded-t-lg font-semibold flex items-center gap-2 hover:bg-gray-200">
+        <i class="fas fa-map-marked-alt"></i> Live Tracking
+      </button>
+      <button onclick="showTab('profile')" id="tab-profile" class="nav-tab px-6 py-3 rounded-t-lg font-semibold flex items-center gap-2 hover:bg-gray-200">
+        <i class="fas fa-user"></i> My Profile
+      </button>
+    </div>
+  </div>
+
+  <div class="max-w-7xl mx-auto px-4 py-6">
+
+    <!-- ==================== SEARCH BUSES TAB ==================== -->
+    <div id="searchTab" class="tab-content">
+      <div class="bg-white rounded-xl shadow-md p-6 mb-6">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <input type="text" id="searchSource" placeholder="From (e.g., Chennai)" class="border rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-400">
+          <input type="text" id="searchDest" placeholder="To (e.g., Madurai)" class="border rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-400">
+          <input type="date" id="searchDate" class="border rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-400">
+          <button onclick="searchBuses()" class="bg-blue-600 text-white rounded-lg px-4 py-2 hover:bg-blue-700 transition">
+            <i class="fas fa-search mr-2"></i> Search
+          </button>
+        </div>
+      </div>
+      <div id="searchResults" class="space-y-4">
+        <div class="text-center text-gray-500 py-8">
+          <i class="fas fa-bus fa-3x mb-2"></i>
+          <p>Use the filters above to search for available buses</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MY BOOKINGS TAB ==================== -->
+    <div id="mybookingsTab" class="tab-content hidden">
+      <div class="bg-white rounded-xl shadow-md p-6">
+        <h2 class="text-xl font-semibold mb-4"><i class="fas fa-ticket-alt text-green-600 mr-2"></i> My Bookings</h2>
+        <div id="bookingsList" class="space-y-4">
+          <div class="text-center text-gray-500 py-8">
+            <div class="loader border-4 border-blue-600 border-t-transparent rounded-full w-8 h-8 animate-spin mx-auto mb-3"></div>
+            <p>Loading your bookings...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== LIVE TRACKING TAB ==================== -->
+    <div id="livetrackingTab" class="tab-content hidden">
+      <div class="bg-white rounded-xl shadow-md p-6">
+        <h2 class="text-xl font-semibold mb-4"><i class="fas fa-map-marked-alt text-red-600 mr-2"></i> Live Bus Tracking</h2>
+        <div class="mb-4">
+          <label class="block text-sm font-medium mb-2">Select a bus to track:</label>
+          <select id="trackBusSelect" class="w-full md:w-96 border rounded-lg px-4 py-2" onchange="trackSelectedBus()">
+            <option value="">-- Choose a bus --</option>
+          </select>
+        </div>
+        <div id="trackingMap" class="h-96 rounded-lg overflow-hidden hidden"></div>
+        <div id="trackingInfo" class="mt-4 p-4 bg-gray-50 rounded-lg hidden">
+          <div class="grid grid-cols-2 gap-4">
+            <div><span class="font-semibold">Bus:</span> <span id="trackBusName"></span></div>
+            <div><span class="font-semibold">Route:</span> <span id="trackRoute"></span></div>
+            <div><span class="font-semibold">Status:</span> <span id="trackStatus"></span></div>
+            <div><span class="font-semibold">Last Update:</span> <span id="trackTime"></span></div>
+          </div>
+        </div>
+        <div id="noBusMessage" class="text-center text-gray-500 py-8 hidden">
+          <i class="fas fa-map-marker-alt fa-3x mb-2"></i>
+          <p>No active buses available for tracking at the moment.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== PROFILE TAB ==================== -->
+    <div id="profileTab" class="tab-content hidden">
+      <div class="bg-white rounded-xl shadow-md p-6">
+        <h2 class="text-xl font-semibold mb-4"><i class="fas fa-user-circle text-purple-600 mr-2"></i> My Profile</h2>
+        <div class="max-w-md">
+          <div class="mb-4 p-4 bg-gray-50 rounded-lg"><label class="block text-sm font-medium text-gray-700 mb-1">Full Name</label><p id="profileName" class="text-lg font-semibold"></p></div>
+          <div class="mb-4 p-4 bg-gray-50 rounded-lg"><label class="block text-sm font-medium text-gray-700 mb-1">Email</label><p id="profileEmail" class="text-lg font-semibold"></p></div>
+          <div class="grid grid-cols-2 gap-4">
+            <div class="p-4 bg-blue-50 rounded-lg text-center"><label class="block text-sm font-medium text-gray-700 mb-1">Total Bookings</label><p id="profileBookings" class="text-2xl font-bold text-blue-600">0</p></div>
+            <div class="p-4 bg-green-50 rounded-lg text-center"><label class="block text-sm font-medium text-gray-700 mb-1">Total Spent</label><p id="profileSpent" class="text-2xl font-bold text-green-600">$0.00</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Seat Selection Modal -->
+  <div id="seatModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+    <div class="bg-white rounded-xl shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-auto">
+      <div class="flex justify-between items-center p-4 border-b sticky top-0 bg-white">
+        <h3 class="text-xl font-bold">Select Seats</h3>
+        <button onclick="closeSeatModal()" class="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+      </div>
+      <div class="p-4">
+        <div id="seatModalRouteInfo" class="mb-4 p-3 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg"></div>
+        
+        <!-- Boarding Point Selection -->
+        <div class="mb-4">
+          <label class="block text-sm font-medium mb-2">Select Boarding Point:</label>
+          <select id="boardingPoint" class="w-full border rounded-lg p-2">
+            <option value="">Select boarding point</option>
+          </select>
+        </div>
+        
+        <!-- Dropping Point Selection -->
+        <div class="mb-4">
+          <label class="block text-sm font-medium mb-2">Select Dropping Point:</label>
+          <select id="droppingPoint" class="w-full border rounded-lg p-2">
+            <option value="">Select dropping point</option>
+          </select>
+        </div>
+        
+        <div id="seatGrid" class="seat-grid"></div>
+        <div class="flex flex-wrap gap-4 mb-4 text-sm justify-center">
+          <span class="flex items-center gap-2"><div class="w-5 h-5 bg-green-500 rounded-lg"></div> Available</span>
+          <span class="flex items-center gap-2"><div class="w-5 h-5 bg-red-500 rounded-lg"></div> Booked</span>
+          <span class="flex items-center gap-2"><div class="w-5 h-5 bg-blue-500 rounded-lg"></div> Selected</span>
+        </div>
+        <div class="border-t pt-4">
+          <div class="flex justify-between mb-3"><span class="font-semibold">Selected Seats:</span><span id="selectedSeatsList" class="text-blue-600">None</span></div>
+          <div class="flex justify-between mb-4"><span class="font-semibold">Total Amount:</span><span id="totalAmount" class="text-2xl font-bold text-green-600">$0.00</span></div>
+          <button onclick="proceedToPayment()" class="w-full bg-gradient-to-r from-blue-600 to-indigo-700 text-white py-3 rounded-lg hover:shadow-lg transition font-semibold">
+            <i class="fas fa-credit-card mr-2"></i> Proceed to Payment
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Payment Modal -->
+  <div id="paymentModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full mx-4 p-6">
+      <div class="text-center mb-4">
+        <i class="fas fa-credit-card text-5xl text-blue-600 mb-2"></i>
+        <h3 class="text-xl font-bold">Payment Details</h3>
+      </div>
+      <div class="mb-4 p-3 bg-gray-50 rounded-lg">
+        <p><span class="font-semibold">Total Amount:</span> $<span id="paymentAmount">0.00</span></p>
+        <p><span class="font-semibold">Seats:</span> <span id="paymentSeats"></span></p>
+      </div>
+      <div class="mb-4">
+        <label class="block text-sm font-medium mb-2">Select Payment Method:</label>
+        <select id="paymentMethod" class="w-full border rounded-lg p-2">
+          <option value="card">Credit/Debit Card</option>
+          <option value="upi">UPI (Google Pay, PhonePe)</option>
+          <option value="netbanking">Net Banking</option>
+          <option value="wallet">Wallet</option>
+        </select>
+      </div>
+      <div id="cardDetails" class="mb-4">
+        <input type="text" placeholder="Card Number" class="w-full border rounded-lg p-2 mb-2">
+        <div class="grid grid-cols-2 gap-2">
+          <input type="text" placeholder="MM/YY" class="border rounded-lg p-2">
+          <input type="text" placeholder="CVV" class="border rounded-lg p-2">
+        </div>
+      </div>
+      <button onclick="processPayment()" class="w-full bg-green-600 text-white py-3 rounded-lg hover:bg-green-700 transition font-semibold">
+        <i class="fas fa-lock mr-2"></i> Pay Now
+      </button>
+      <button onclick="closePaymentModal()" class="w-full mt-2 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400 transition">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50"></div>
+
+  <style>
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .animate-spin { animation: spin 1s linear infinite; }
+    .toast { animation: slideIn 0.3s ease; }
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  </style>
+
+  <script>
+    const API = "http://127.0.0.1:5000";
+    let currentUser = JSON.parse(localStorage.getItem("user") || "null");
+    let selectedRoute = null;
+    let selectedSeats = [];
+    let bookedSeats = [];
+    let trackingInterval = null;
+    let trackingMap = null;
+    let trackingMarker = null;
+
+    if (!currentUser || currentUser.role === "admin") {
+      location.href = "login.html";
+    }
+
+    document.getElementById("userName").innerText = currentUser.name || "User";
+    document.getElementById("userEmail").innerText = currentUser.email || "";
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = `toast bg-white rounded-lg shadow-lg p-4 mb-2 min-w-[250px] border-l-4 ${type === 'success' ? 'border-green-500' : 'border-red-500'}`;
+      toast.innerHTML = `<div class="flex items-center gap-3"><i class="fas ${type === 'success' ? 'fa-check-circle text-green-500' : 'fa-exclamation-circle text-red-500'}"></i><span class="text-sm text-gray-700">${message}</span></div>`;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    function showTab(tabName) {
+      document.querySelectorAll('.tab-content').forEach(tab => tab.classList.add('hidden'));
+      document.getElementById(`${tabName}Tab`).classList.remove('hidden');
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.classList.remove('active', 'bg-blue-600', 'text-white');
+        btn.classList.add('hover:bg-gray-200');
+      });
+      document.getElementById(`tab-${tabName}`).classList.add('active', 'bg-blue-600', 'text-white');
+      if (tabName === 'mybookings') loadMyBookings();
+      if (tabName === 'livetracking') loadLiveTracking();
+      if (tabName === 'profile') loadProfile();
+    }
+
+    async function searchBuses() {
+      const source = document.getElementById("searchSource").value.toLowerCase();
+      const dest = document.getElementById("searchDest").value.toLowerCase();
+      const date = document.getElementById("searchDate").value;
+      try {
+        const res = await fetch(`${API}/schedules`);
+        let routes = await res.json();
+        let filtered = routes;
+        if (source) filtered = filtered.filter(r => r.source?.toLowerCase().includes(source));
+        if (dest) filtered = filtered.filter(r => r.destination?.toLowerCase().includes(dest));
+        if (date) filtered = filtered.filter(r => new Date(r.departure_datetime).toISOString().split('T')[0] === date);
+        
+        const resultsDiv = document.getElementById("searchResults");
+        if (filtered.length === 0) {
+          resultsDiv.innerHTML = `<div class="text-center text-gray-500 py-8"><i class="fas fa-bus fa-3x mb-2"></i><p>No buses found.</p></div>`;
+        } else {
+          resultsDiv.innerHTML = filtered.map(route => `
+            <div class="bg-white rounded-xl shadow-md p-4 hover:shadow-lg transition">
+              <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div class="flex-1">
+                  <div class="flex items-center gap-2 mb-2">
+                    <h3 class="text-xl font-bold">${route.source} → ${route.destination}</h3>
+                    <span class="px-2 py-1 text-xs rounded-full ${getStatusColor(route.status)}">${route.status}</span>
+                  </div>
+                  <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm text-gray-600">
+                    <span><i class="fas fa-bus"></i> ${route.bus_name}</span>
+                    <span><i class="fas fa-tag"></i> $${parseFloat(route.price || 0).toFixed(2)}</span>
+                    <span><i class="fas fa-chair"></i> ${route.available_seats} seats left</span>
+                    <span><i class="far fa-clock"></i> ${new Date(route.departure_datetime).toLocaleString()}</span>
+                  </div>
+                </div>
+                <button onclick="openSeatModal(${route.schedule_id})" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
+                  <i class="fas fa-ticket-alt mr-1"></i> Book Now
+                </button>
+              </div>
+            </div>
+          `).join('');
+        }
+      } catch(e) { showToast("Error loading buses", "error"); }
+    }
+
+    async function openSeatModal(scheduleId) {
+      try {
+        const res = await fetch(`${API}/schedule/${scheduleId}`);
+        selectedRoute = await res.json();
+        const seatsRes = await fetch(`${API}/booked-seats/${scheduleId}`);
+        bookedSeats = await seatsRes.json();
+        selectedSeats = [];
+        
+        // Load boarding points
+        const boardRes = await fetch(`${API}/admin/route/${selectedRoute.route_id}/boarding-points`);
+        const boardPoints = await boardRes.json();
+        const boardSelect = document.getElementById("boardingPoint");
+        boardSelect.innerHTML = '<option value="">Select boarding point</option>';
+        boardPoints.forEach(p => {
+          boardSelect.innerHTML += `<option value="${p.point_name}">${p.point_name} (${p.time_offset_minutes} min before departure)</option>`;
+        });
+        
+        // Load dropping points
+        const dropRes = await fetch(`${API}/admin/route/${selectedRoute.route_id}/dropping-points`);
+        const dropPoints = await dropRes.json();
+        const dropSelect = document.getElementById("droppingPoint");
+        dropSelect.innerHTML = '<option value="">Select dropping point</option>';
+        dropPoints.forEach(p => {
+          dropSelect.innerHTML += `<option value="${p.point_name}">${p.point_name} (${p.time_offset_minutes} min after departure)</option>`;
+        });
+        
+        renderSeatGrid();
+        document.getElementById("seatModalRouteInfo").innerHTML = `
+          <div class="flex justify-between items-center flex-wrap gap-2">
+            <span class="font-bold text-lg">${selectedRoute.source} → ${selectedRoute.destination}</span>
+            <span class="text-green-600 font-bold">$${parseFloat(selectedRoute.price || 0).toFixed(2)} per seat</span>
+          </div>
+          <div class="text-sm text-gray-600 mt-2"><i class="fas fa-bus"></i> ${selectedRoute.bus_name} | <i class="far fa-clock"></i> Dep: ${new Date(selectedRoute.departure_datetime).toLocaleString()}</div>
+        `;
+        document.getElementById("seatModal").classList.remove("hidden");
+        document.getElementById("seatModal").classList.add("flex");
+      } catch(e) { showToast("Error loading seat map", "error"); }
+    }
+
+    function renderSeatGrid() {
+      const totalSeats = selectedRoute?.total_seats || 40;
+      const grid = document.getElementById("seatGrid");
+      grid.innerHTML = "";
+      for (let i = 1; i <= totalSeats; i++) {
+        const btn = document.createElement("button");
+        btn.textContent = i;
+        btn.className = "seat-btn font-bold rounded-lg";
+        if (bookedSeats.includes(i)) {
+          btn.style.background = "#ef4444"; btn.style.color = "white"; btn.disabled = true;
+        } else if (selectedSeats.includes(i)) {
+          btn.style.background = "#3b82f6"; btn.style.color = "white"; btn.onclick = () => toggleSeat(i);
+        } else {
+          btn.style.background = "#10b981"; btn.style.color = "white"; btn.onclick = () => toggleSeat(i);
+        }
+        grid.appendChild(btn);
+      }
+      updateSeatSummary();
+    }
+
+    function toggleSeat(seatNum) {
+      if (selectedSeats.includes(seatNum)) {
+        selectedSeats = selectedSeats.filter(s => s !== seatNum);
+      } else {
+        if (selectedSeats.length >= 6) { showToast("Max 6 seats per booking", "error"); return; }
+        selectedSeats.push(seatNum);
+      }
+      renderSeatGrid();
+    }
+
+    function updateSeatSummary() {
+      const price = parseFloat(selectedRoute?.price || 0);
+      const total = selectedSeats.length * price;
+      document.getElementById("selectedSeatsList").innerHTML = selectedSeats.length ? selectedSeats.join(", ") : '<span class="text-gray-400">None</span>';
+      document.getElementById("totalAmount").innerText = `$${total.toFixed(2)}`;
+    }
+
+    function proceedToPayment() {
+      if (selectedSeats.length === 0) { showToast("Please select at least one seat", "error"); return; }
+      const boardingPoint = document.getElementById("boardingPoint").value;
+      const droppingPoint = document.getElementById("droppingPoint").value;
+      if (!boardingPoint || !droppingPoint) { showToast("Please select boarding and dropping points", "error"); return; }
+      
+      document.getElementById("paymentAmount").innerText = document.getElementById("totalAmount").innerText.replace('$', '');
+      document.getElementById("paymentSeats").innerText = selectedSeats.join(", ");
+      closeSeatModal();
+      document.getElementById("paymentModal").classList.remove("hidden");
+      document.getElementById("paymentModal").classList.add("flex");
+    }
+
+    async function processPayment() {
+      const totalAmount = parseFloat(document.getElementById("totalAmount").innerText.replace('$', ''));
+      const paymentMethod = document.getElementById("paymentMethod").value;
+      
+      showToast("Processing payment...", "info");
+      
+      try {
+        // Process payment
+        const payRes = await fetch(`${API}/process-payment`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ amount: totalAmount, payment_method: paymentMethod })
+        });
+        const payData = await payRes.json();
+        
+        if (payData.success) {
+          // Create booking
+          const bookRes = await fetch(`${API}/book`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              schedule_id: selectedRoute.schedule_id,
+              seat_numbers: selectedSeats,
+              user_email: currentUser.email,
+              boarding_point: document.getElementById("boardingPoint").value,
+              dropping_point: document.getElementById("droppingPoint").value
+            })
+          });
+          const bookData = await bookRes.json();
+          
+          if (bookRes.ok) {
+            showToast(`Payment successful! Booking confirmed.`, "success");
+            closePaymentModal();
+            searchBuses();
+            loadMyBookings();
+            loadProfile();
+          } else {
+            showToast(bookData.message || "Booking failed", "error");
+          }
+        } else {
+          showToast("Payment failed. Please try again.", "error");
+        }
+      } catch(e) { showToast("Payment processing error", "error"); }
+    }
+
+    function closeSeatModal() {
+      document.getElementById("seatModal").classList.add("hidden");
+      document.getElementById("seatModal").classList.remove("flex");
+    }
+
+    function closePaymentModal() {
+      document.getElementById("paymentModal").classList.add("hidden");
+      document.getElementById("paymentModal").classList.remove("flex");
+    }
+
+    async function loadMyBookings() {
+      try {
+        const res = await fetch(`${API}/my-bookings?user_email=${currentUser.email}`);
+        const bookings = await res.json();
+        const bookingsDiv = document.getElementById("bookingsList");
+        
+        if (!bookings || bookings.length === 0) {
+          bookingsDiv.innerHTML = `<div class="text-center text-gray-500 py-8"><i class="fas fa-ticket-alt fa-3x mb-2"></i><p>No bookings yet.</p><button onclick="showTab('search')" class="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg">Search Buses</button></div>`;
+          document.getElementById("bookingBadge").classList.add("hidden");
+        } else {
+          bookingsDiv.innerHTML = bookings.map(b => `
+            <div class="booking-card bg-white border rounded-lg p-4 shadow-sm">
+              <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div class="flex-1">
+                  <div class="flex items-center gap-2 mb-2 flex-wrap">
+                    <h3 class="font-bold text-lg">${b.source} → ${b.destination}</h3>
+                    <span class="px-2 py-0.5 text-xs rounded-full ${getStatusColor(b.trip_status || b.status)}">${b.trip_status || b.status}</span>
+                    ${b.refund_amount > 0 ? `<span class="px-2 py-0.5 text-xs rounded-full bg-orange-100 text-orange-800">Refunded: $${b.refund_amount}</span>` : ''}
+                  </div>
+                  <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm text-gray-600">
+                    <span><i class="fas fa-bus"></i> ${b.bus_name}</span>
+                    <span><i class="fas fa-chair"></i> Seats: ${b.seat_numbers}</span>
+                    <span><i class="fas fa-tag"></i> $${parseFloat(b.total_amount).toFixed(2)}</span>
+                    <span><i class="far fa-calendar-alt"></i> ${new Date(b.departure_datetime).toLocaleString()}</span>
+                  </div>
+                  <div class="text-xs text-gray-500 mt-2">
+                    <i class="fas fa-map-marker-alt"></i> Boarding: ${b.boarding_point || 'Starting Point'} | Dropping: ${b.dropping_point || 'Destination'}
+                  </div>
+                  <div class="text-xs text-gray-400 mt-1"><i class="fas fa-qrcode"></i> Ticket: ${b.ticket_code}</div>
+                </div>
+                <div class="flex gap-2">
+                  <button onclick="downloadTicket(${b.booking_id})" class="px-3 py-2 bg-blue-600 text-white rounded-lg text-sm"><i class="fas fa-download"></i> Ticket</button>
+                  ${b.trip_status === 'scheduled' ? `<button onclick="cancelTicket(${b.booking_id}, ${parseFloat(b.total_amount)})" class="px-3 py-2 bg-red-600 text-white rounded-lg text-sm"><i class="fas fa-times"></i> Cancel</button>` : ''}
+                </div>
+              </div>
+            </div>
+          `).join('');
+          document.getElementById("bookingBadge").innerText = bookings.length;
+          document.getElementById("bookingBadge").classList.remove("hidden");
+        }
+      } catch(e) { console.error(e); }
+    }
+
+    async function cancelTicket(bookingId, amount) {
+      const hoursUntil = prompt("Enter cancellation reason (or leave blank):", "Change of plans");
+      if (confirm(`Cancel this ticket? Refund will be processed as per policy (100% if 2+ hours before departure, 50% otherwise).`)) {
+        try {
+          const res = await fetch(`${API}/cancel-ticket/${bookingId}`, { method: "POST" });
+          const data = await res.json();
+          showToast(data.message, res.ok ? "success" : "error");
+          loadMyBookings();
+          loadProfile();
+        } catch(e) { showToast("Error cancelling ticket", "error"); }
+      }
+    }
+
+    async function loadLiveTracking() {
+      try {
+        const res = await fetch(`${API}/schedules`);
+        const routes = await res.json();
+        const activeRoutes = routes.filter(r => r.status === 'started');
+        const select = document.getElementById("trackBusSelect");
+        select.innerHTML = '<option value="">-- Choose a bus --</option>';
+        if (activeRoutes.length === 0) {
+          document.getElementById("noBusMessage").classList.remove("hidden");
+          document.getElementById("trackingMap").classList.add("hidden");
+          document.getElementById("trackingInfo").classList.add("hidden");
+          return;
+        }
+        document.getElementById("noBusMessage").classList.add("hidden");
+        activeRoutes.forEach(route => {
+          select.innerHTML += `<option value="${route.schedule_id}">${route.source} → ${route.destination} (${route.bus_name})</option>`;
+        });
+      } catch(e) { console.error(e); }
+    }
+
+    async function trackSelectedBus() {
+      const scheduleId = document.getElementById("trackBusSelect").value;
+      if (!scheduleId) {
+        if (trackingInterval) clearInterval(trackingInterval);
+        document.getElementById("trackingMap").classList.add("hidden");
+        document.getElementById("trackingInfo").classList.add("hidden");
+        return;
+      }
+      if (!trackingMap) {
+        trackingMap = L.map('trackingMap').setView([13.0827, 80.2707], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(trackingMap);
+        trackingMarker = L.marker([13.0827, 80.2707]).addTo(trackingMap);
+      }
+      document.getElementById("trackingMap").classList.remove("hidden");
+      document.getElementById("trackingInfo").classList.remove("hidden");
+      if (trackingInterval) clearInterval(trackingInterval);
+      
+      async function updateTracking() {
+        try {
+          const res = await fetch(`${API}/track/${scheduleId}`);
+          const data = await res.json();
+          const routeRes = await fetch(`${API}/schedule/${scheduleId}`);
+          const route = await routeRes.json();
+          document.getElementById("trackBusName").innerText = route.bus_name;
+          document.getElementById("trackRoute").innerText = `${route.source} → ${route.destination}`;
+          document.getElementById("trackStatus").innerHTML = `<span class="px-2 py-1 rounded-full text-xs ${getStatusColor(route.status)}">${route.status}</span>`;
+          document.getElementById("trackTime").innerText = new Date().toLocaleTimeString();
+          if (data.lat && data.lng) {
+            trackingMap.setView([data.lat, data.lng], 13);
+            trackingMarker.setLatLng([data.lat, data.lng]);
+          }
+        } catch(e) { console.error(e); }
+      }
+      updateTracking();
+      trackingInterval = setInterval(updateTracking, 3000);
+    }
+
+    async function loadProfile() {
+      document.getElementById("profileName").innerText = currentUser.name;
+      document.getElementById("profileEmail").innerText = currentUser.email;
+      const res = await fetch(`${API}/my-bookings?user_email=${currentUser.email}`);
+      const bookings = await res.json();
+      const totalBookings = bookings?.length || 0;
+      const totalSpent = bookings?.reduce((sum, b) => sum + parseFloat(b.total_amount), 0) || 0;
+      document.getElementById("profileBookings").innerText = totalBookings;
+      document.getElementById("profileSpent").innerText = `$${totalSpent.toFixed(2)}`;
+    }
+
+    function getStatusColor(status) {
+      switch(status) {
+        case 'scheduled': return 'bg-yellow-100 text-yellow-800';
+        case 'started': return 'bg-green-100 text-green-800';
+        case 'completed': return 'bg-gray-100 text-gray-800';
+        default: return 'bg-gray-100 text-gray-800';
+      }
+    }
+
+    function downloadTicket(bookingId) { window.open(`${API}/ticket/${bookingId}`, '_blank'); }
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      localStorage.removeItem("user"); localStorage.removeItem("route");
+      location.href = "login.html";
+    });
+
+    showTab('search');
+    searchBuses();
+  </script>
+</body>
+</html>

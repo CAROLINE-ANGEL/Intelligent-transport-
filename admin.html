@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TransitQ Admin Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <style>
+    .nav-tab { transition: all 0.3s ease; }
+    .nav-tab.active { background: linear-gradient(135deg, #2563eb, #1e40af); color: white; }
+    .card-hover { transition: transform 0.2s, box-shadow 0.2s; }
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); }
+    .toast { position: fixed; bottom: 20px; right: 20px; z-index: 1000; animation: slideIn 0.3s ease; }
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+
+  <!-- Header -->
+  <div class="bg-gradient-to-r from-blue-800 to-indigo-900 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 py-4">
+      <div class="flex justify-between items-center">
+        <div class="flex items-center gap-3">
+          <i class="fas fa-bus-alt text-white text-2xl"></i>
+          <h1 class="text-white text-2xl font-bold">TransitQ Admin Dashboard</h1>
+        </div>
+        <div class="flex items-center gap-4">
+          <span id="adminName" class="text-white text-sm"><i class="fas fa-user-shield mr-1"></i>Admin</span>
+          <button id="logoutBtn" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition">
+            <i class="fas fa-sign-out-alt mr-2"></i>Logout
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Navigation Tabs -->
+  <div class="max-w-7xl mx-auto px-4 mt-6">
+    <div class="flex flex-wrap gap-2 border-b">
+      <button onclick="showTab('dashboard')" id="tab-dashboard" class="nav-tab px-6 py-3 rounded-t-lg font-semibold flex items-center gap-2 active bg-blue-600 text-white">
+        <i class="fas fa-tachometer-alt"></i> Dashboard
+      </button>
+      <button onclick="showTab('buses')" id="tab-buses" class="nav-tab px-6 py-3 rounded-t-lg font-semibold flex items-center gap-2 hover:bg-gray-200">
+        <i class="fas fa-bus"></i> Buses
+      </button>
+      <button onclick="showTab('routes')" id="tab-routes" class="nav-tab px-6 py-3 rounded-t-lg font-semibold flex items-center gap-2 hover:bg-gray-200">
+        <i class="fas fa-road"></i> Routes
+      </button>
+      <button onclick="showTab('schedules')" id="tab-schedules" class="nav-tab px-6 py-3 rounded-t-lg font-semibold flex items-center gap-2 hover:bg-gray-200">
+        <i class="fas fa-calendar-alt"></i> Schedules
+      </button>
+      <button onclick="showTab('boarding')" id="tab-boarding" class="nav-tab px-6 py-3 rounded-t-lg font-semibold flex items-center gap-2 hover:bg-gray-200">
+        <i class="fas fa-map-marker-alt"></i> Boarding/Dropping
+      </button>
+      <button onclick="showTab('reports')" id="tab-reports" class="nav-tab px-6 py-3 rounded-t-lg font-semibold flex items-center gap-2 hover:bg-gray-200">
+        <i class="fas fa-file-alt"></i> Reports
+      </button>
+    </div>
+  </div>
+
+  <div class="max-w-7xl mx-auto px-4 py-6">
+
+    <!-- DASHBOARD TAB -->
+    <div id="dashboardTab" class="tab-content">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div class="bg-white rounded-xl shadow-md p-6 card-hover">
+          <div class="flex items-center justify-between">
+            <div><p class="text-gray-500 text-sm">Total Bookings</p><p id="totalBookings" class="text-3xl font-bold text-blue-600">0</p></div>
+            <i class="fas fa-ticket-alt text-4xl text-blue-300"></i>
+          </div>
+        </div>
+        <div class="bg-white rounded-xl shadow-md p-6 card-hover">
+          <div class="flex items-center justify-between">
+            <div><p class="text-gray-500 text-sm">Total Revenue</p><p id="totalRevenue" class="text-3xl font-bold text-green-600">$0.00</p></div>
+            <i class="fas fa-dollar-sign text-4xl text-green-300"></i>
+          </div>
+        </div>
+        <div class="bg-white rounded-xl shadow-md p-6 card-hover">
+          <div class="flex items-center justify-between">
+            <div><p class="text-gray-500 text-sm">Active Buses</p><p id="activeBuses" class="text-3xl font-bold text-purple-600">0</p></div>
+            <i class="fas fa-bus text-4xl text-purple-300"></i>
+          </div>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl shadow-md overflow-hidden">
+        <div class="px-6 py-4 bg-gray-50 border-b"><h2 class="text-xl font-semibold">Recent Routes</h2></div>
+        <div class="overflow-x-auto">
+          <table class="w-full">
+            <thead class="bg-gray-100"><tr><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Route</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Bus</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Departure</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Bookings</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Revenue</th></tr></thead>
+            <tbody id="recentRoutesTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- BUSES TAB -->
+    <div id="busesTab" class="tab-content hidden">
+      <div class="bg-white rounded-xl shadow-md p-6">
+        <div class="flex justify-between items-center mb-6"><h2 class="text-xl font-semibold">Bus Management</h2><button onclick="openBusModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg"><i class="fas fa-plus mr-2"></i>Add Bus</button></div>
+        <div class="overflow-x-auto">
+          <table class="w-full">
+            <thead class="bg-gray-100"><tr><th class="px-4 py-3 text-left">ID</th><th class="px-4 py-3 text-left">Bus Number</th><th class="px-4 py-3 text-left">Bus Name</th><th class="px-4 py-3 text-left">Type</th><th class="px-4 py-3 text-left">Seats</th><th class="px-4 py-3 text-left">Actions</th></tr></thead>
+            <tbody id="busesTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROUTES TAB -->
+    <div id="routesTab" class="tab-content hidden">
+      <div class="bg-white rounded-xl shadow-md p-6">
+        <div class="flex justify-between items-center mb-6"><h2 class="text-xl font-semibold">Route Management</h2><button onclick="openRouteModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg"><i class="fas fa-plus mr-2"></i>Add Route</button></div>
+        <div class="overflow-x-auto">
+          <table class="w-full">
+            <thead class="bg-gray-100"><tr><th class="px-4 py-3 text-left">ID</th><th class="px-4 py-3 text-left">Source</th><th class="px-4 py-3 text-left">Destination</th><th class="px-4 py-3 text-left">Distance</th><th class="px-4 py-3 text-left">Base Price</th><th class="px-4 py-3 text-left">Actions</th></tr></thead>
+            <tbody id="routesTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCHEDULES TAB -->
+    <div id="schedulesTab" class="tab-content hidden">
+      <div class="bg-white rounded-xl shadow-md p-6">
+        <div class="flex justify-between items-center mb-6"><h2 class="text-xl font-semibold">Schedule Management</h2><button onclick="openScheduleModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg"><i class="fas fa-plus mr-2"></i>Create Schedule</button></div>
+        <div class="overflow-x-auto">
+          <table class="w-full">
+            <thead class="bg-gray-100"><tr><th class="px-4 py-3 text-left">ID</th><th class="px-4 py-3 text-left">Route</th><th class="px-4 py-3 text-left">Bus</th><th class="px-4 py-3 text-left">Departure</th><th class="px-4 py-3 text-left">Arrival</th><th class="px-4 py-3 text-left">Price</th><th class="px-4 py-3 text-left">Status</th><th class="px-4 py-3 text-left">Booked</th><th class="px-4 py-3 text-left">Actions</th></tr></thead>
+            <tbody id="schedulesTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOARDING/DROPPING POINTS TAB -->
+    <div id="boardingTab" class="tab-content hidden">
+      <div class="bg-white rounded-xl shadow-md p-6">
+        <h2 class="text-xl font-semibold mb-4">Boarding & Dropping Points</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <h3 class="font-semibold mb-2">Select Route</h3>
+            <select id="pointRouteSelect" class="w-full border rounded-lg p-2 mb-4" onchange="loadPointsForRoute()"><option value="">Select a route</option></select>
+            <div id="boardingPointsList" class="mb-4"><h4 class="font-medium mb-2">Boarding Points</h4><div id="boardingPoints"></div></div>
+            <div id="droppingPointsList"><h4 class="font-medium mb-2">Dropping Points</h4><div id="droppingPoints"></div></div>
+          </div>
+          <div>
+            <h3 class="font-semibold mb-2">Add Boarding Point</h3>
+            <input type="text" id="newBoardingPoint" placeholder="Point Name" class="w-full border rounded-lg p-2 mb-2">
+            <input type="number" id="boardingTimeOffset" placeholder="Minutes before departure" class="w-full border rounded-lg p-2 mb-2">
+            <button onclick="addBoardingPoint()" class="bg-green-600 text-white px-4 py-2 rounded-lg w-full">Add Boarding Point</button>
+            <div class="h-4"></div>
+            <h3 class="font-semibold mb-2">Add Dropping Point</h3>
+            <input type="text" id="newDroppingPoint" placeholder="Point Name" class="w-full border rounded-lg p-2 mb-2">
+            <input type="number" id="droppingTimeOffset" placeholder="Minutes after departure" class="w-full border rounded-lg p-2 mb-2">
+            <button onclick="addDroppingPoint()" class="bg-green-600 text-white px-4 py-2 rounded-lg w-full">Add Dropping Point</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REPORTS TAB -->
+    <div id="reportsTab" class="tab-content hidden">
+      <div class="bg-white rounded-xl shadow-md p-6">
+        <h2 class="text-xl font-semibold mb-4">Completed Journey Reports</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full">
+            <thead class="bg-gray-100"><tr><th class="px-4 py-3 text-left">Route</th><th class="px-4 py-3 text-left">Bus</th><th class="px-4 py-3 text-left">Departure</th><th class="px-4 py-3 text-left">Passengers</th><th class="px-4 py-3 text-left">Revenue</th><th class="px-4 py-3 text-left">Action</th></tr></thead>
+            <tbody id="reportsTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALS -->
+  <div id="busModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50"><div class="bg-white rounded-xl max-w-md w-full mx-4 p-6"><h3 class="text-xl font-bold mb-4">Add Bus</h3><input type="text" id="busNumber" placeholder="Bus Number" class="w-full border rounded-lg p-2 mb-2"><input type="text" id="busName" placeholder="Bus Name" class="w-full border rounded-lg p-2 mb-2"><input type="number" id="busSeats" placeholder="Total Seats" class="w-full border rounded-lg p-2 mb-2"><div class="flex gap-2"><button onclick="addBus()" class="bg-blue-600 text-white px-4 py-2 rounded-lg flex-1">Save</button><button onclick="closeBusModal()" class="bg-gray-400 text-white px-4 py-2 rounded-lg flex-1">Cancel</button></div></div></div>
+  <div id="routeModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50"><div class="bg-white rounded-xl max-w-md w-full mx-4 p-6"><h3 class="text-xl font-bold mb-4">Add Route</h3><input type="text" id="routeSource" placeholder="Source" class="w-full border rounded-lg p-2 mb-2"><input type="text" id="routeDest" placeholder="Destination" class="w-full border rounded-lg p-2 mb-2"><input type="number" id="routeDistance" placeholder="Distance (km)" class="w-full border rounded-lg p-2 mb-2"><input type="number" id="routePrice" placeholder="Base Price" class="w-full border rounded-lg p-2 mb-2"><div class="flex gap-2"><button onclick="addRoute()" class="bg-blue-600 text-white px-4 py-2 rounded-lg flex-1">Save</button><button onclick="closeRouteModal()" class="bg-gray-400 text-white px-4 py-2 rounded-lg flex-1">Cancel</button></div></div></div>
+  <div id="scheduleModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50"><div class="bg-white rounded-xl max-w-md w-full mx-4 p-6"><h3 class="text-xl font-bold mb-4">Create Schedule</h3><select id="scheduleBus" class="w-full border rounded-lg p-2 mb-2"><option value="">Select Bus</option></select><select id="scheduleRoute" class="w-full border rounded-lg p-2 mb-2"><option value="">Select Route</option></select><input type="datetime-local" id="scheduleDeparture" class="w-full border rounded-lg p-2 mb-2"><input type="datetime-local" id="scheduleArrival" class="w-full border rounded-lg p-2 mb-2"><input type="number" id="schedulePrice" placeholder="Price" class="w-full border rounded-lg p-2 mb-2"><div class="flex gap-2"><button onclick="createSchedule()" class="bg-blue-600 text-white px-4 py-2 rounded-lg flex-1">Create</button><button onclick="closeScheduleModal()" class="bg-gray-400 text-white px-4 py-2 rounded-lg flex-1">Cancel</button></div></div></div>
+
+  <div id="toastContainer"></div>
+
+  <script>
+    const API = "http://127.0.0.1:5000";
+    let currentUser = JSON.parse(localStorage.getItem("user") || "null");
+
+    if (!currentUser || currentUser.role !== "admin") { location.href = "login.html"; }
+    document.getElementById("adminName").innerHTML = `<i class="fas fa-user-shield mr-1"></i>${currentUser.name}`;
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = `toast bg-white rounded-lg shadow-lg p-4 mb-2 min-w-[250px] border-l-4 ${type === 'success' ? 'border-green-500' : 'border-red-500'}`;
+      toast.innerHTML = `<div class="flex items-center gap-3"><i class="fas ${type === 'success' ? 'fa-check-circle text-green-500' : 'fa-exclamation-circle text-red-500'}"></i><span class="text-sm text-gray-700">${message}</span></div>`;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    function showTab(tabName) {
+      document.querySelectorAll('.tab-content').forEach(tab => tab.classList.add('hidden'));
+      document.getElementById(`${tabName}Tab`).classList.remove('hidden');
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.classList.remove('active', 'bg-blue-600', 'text-white');
+        btn.classList.add('hover:bg-gray-200');
+      });
+      document.getElementById(`tab-${tabName}`).classList.add('active', 'bg-blue-600', 'text-white');
+      if (tabName === 'dashboard') loadDashboard();
+      if (tabName === 'buses') loadBuses();
+      if (tabName === 'routes') loadRoutes();
+      if (tabName === 'schedules') loadSchedules();
+      if (tabName === 'boarding') { loadRoutesForPoints(); loadPointsForRoute(); }
+      if (tabName === 'reports') loadReports();
+    }
+
+    async function loadDashboard() {
+    try {
+        // Fetch stats from backend
+        const statsRes = await fetch(`${API}/admin/stats`);
+        const statsData = await statsRes.json();
+        
+        console.log("Stats data:", statsData); // Debug log
+        
+        // Update summary cards
+        document.getElementById("totalBookings").innerText = statsData.total_bookings || 0;
+        document.getElementById("totalRevenue").innerText = `$${(statsData.total_revenue || 0).toFixed(2)}`;
+        
+        // Fetch all routes to count active ones
+        const routesRes = await fetch(`${API}/routes`);
+        const routes = await routesRes.json();
+        const activeCount = routes.filter(r => r.status === 'started').length;
+        document.getElementById("activeBuses").innerText = activeCount;
+        
+        // Update recent routes table
+        const tbody = document.getElementById("recentRoutesTable");
+        
+        if (!statsData.routes || statsData.routes.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-gray-500">No routes available</td></tr>`;
+        } else {
+            tbody.innerHTML = statsData.routes.map(route => `
+                <tr class="border-b hover:bg-gray-50">
+                    <td class="px-6 py-3">${route.source || '-'} → ${route.destination || '-'}</td>
+                    <td class="px-6 py-3">${route.bus_name || '-'}</td>
+                    <td class="px-6 py-3">${route.departure_datetime || '-'}</td>
+                    <td class="px-6 py-3">
+                        <span class="px-2 py-1 rounded-full text-xs ${getStatusColor(route.status)}">${route.status || 'scheduled'}</span>
+                    </td>
+                    <td class="px-6 py-3">${route.bookings || 0}</td>
+                    <td class="px-6 py-3">$${(route.revenue || 0).toFixed(2)}</td>
+                </tr>
+            `).join('');
+        }
+    } catch(e) { 
+        console.error("Load dashboard error:", e);
+        showToast("Error loading dashboard", "error");
+    }
+}
+
+    async function loadBuses() {
+      const res = await fetch(`${API}/buses`);
+      const buses = await res.json();
+      document.getElementById("busesTable").innerHTML = buses.map(b => `<tr class="border-b"><td class="px-4 py-3">${b.bus_id}</td><td class="px-4 py-3">${b.bus_number}</td><td class="px-4 py-3">${b.bus_name}</td><td class="px-4 py-3">${b.bus_type}</td><td class="px-4 py-3">${b.total_seats}</td><td class="px-4 py-3"><button onclick="deleteBus(${b.bus_id})" class="text-red-600"><i class="fas fa-trash"></i></button></td></tr>`).join('');
+    }
+
+    async function loadRoutes() {
+      const res = await fetch(`${API}/routes`);
+      const routes = await res.json();
+      document.getElementById("routesTable").innerHTML = routes.map(r => `<tr class="border-b"><td class="px-4 py-3">${r.route_id}</td><td class="px-4 py-3">${r.source}</td><td class="px-4 py-3">${r.destination}</td><td class="px-4 py-3">${r.distance_km || '-'}</td><td class="px-4 py-3">$${r.base_price || 0}</td><td class="px-4 py-3"><button onclick="deleteRoute(${r.route_id})" class="text-red-600"><i class="fas fa-trash"></i></button></td></tr>`).join('');
+    }
+
+    async function loadSchedules() {
+      const res = await fetch(`${API}/admin/all-schedules`);
+      const schedules = await res.json();
+      document.getElementById("schedulesTable").innerHTML = schedules.map(s => `
+        <tr class="border-b">
+          <td class="px-4 py-3">${s.schedule_id}</td><td class="px-4 py-3">${s.source} → ${s.destination}</td><td class="px-4 py-3">${s.bus_name}</td>
+          <td class="px-4 py-3">${new Date(s.departure_datetime).toLocaleString()}</td><td class="px-4 py-3">${new Date(s.arrival_datetime).toLocaleString()}</td>
+          <td class="px-4 py-3">$${s.price}</td><td class="px-4 py-3"><span class="px-2 py-1 rounded-full text-xs ${getStatusColor(s.status)}">${s.status}</span></td>
+          <td class="px-4 py-3">${s.booked_count || 0}/${s.total_seats}</td>
+          <td class="px-4 py-3">
+            ${s.status === 'scheduled' ? `<button onclick="startSchedule(${s.schedule_id})" class="bg-green-500 text-white px-2 py-1 rounded text-xs">Start</button>` : ''}
+            ${s.status === 'started' ? `<button onclick="completeSchedule(${s.schedule_id})" class="bg-orange-500 text-white px-2 py-1 rounded text-xs">Complete</button>` : ''}
+            ${s.status === 'scheduled' ? `<button onclick="cancelJourney(${s.schedule_id})" class="bg-red-600 text-white px-2 py-1 rounded text-xs ml-1"><i class="fas fa-ban"></i> Cancel Journey</button>` : ''}
+            <button onclick="viewPassengers(${s.schedule_id})" class="bg-blue-500 text-white px-2 py-1 rounded text-xs ml-1">Passengers</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // ==================== JOURNEY CANCELLATION ====================
+    async function cancelJourney(scheduleId) {
+      if (confirm("⚠️ WARNING: This will CANCEL the entire journey and REFUND ALL passengers. This action cannot be undone. Continue?")) {
+        try {
+          const res = await fetch(`${API}/admin/schedule/${scheduleId}/cancel`, { method: "POST" });
+          const data = await res.json();
+          showToast(data.message, res.ok ? "success" : "error");
+          loadSchedules();
+          loadDashboard();
+        } catch(e) { showToast("Error cancelling journey", "error"); }
+      }
+    }
+
+    async function startSchedule(id) { await fetch(`${API}/admin/schedule/${id}/start`, { method: "POST" }); loadSchedules(); loadDashboard(); showToast("Journey started", "success"); }
+    async function completeSchedule(id) { await fetch(`${API}/admin/schedule/${id}/complete`, { method: "POST" }); loadSchedules(); loadDashboard(); loadReports(); showToast("Journey completed", "success"); }
+    async function viewPassengers(id) { const res = await fetch(`${API}/admin/schedule/${id}/passengers`); const p = await res.json(); if(p.length===0) alert("No passengers"); else alert(p.map(pass => `${pass.name} - Seats: ${pass.seat_numbers} - $${pass.total_amount} - Boarding: ${pass.boarding_point || '-'} | Dropping: ${pass.dropping_point || '-'}`).join("\n")); }
+
+    async function loadRoutesForPoints() {
+      const res = await fetch(`${API}/routes`);
+      const routes = await res.json();
+      const select = document.getElementById("pointRouteSelect");
+      select.innerHTML = '<option value="">Select a route</option>' + routes.map(r => `<option value="${r.route_id}">${r.source} → ${r.destination}</option>`).join('');
+    }
+
+    async function loadPointsForRoute() {
+      const routeId = document.getElementById("pointRouteSelect").value;
+      if (!routeId) return;
+      const boardRes = await fetch(`${API}/admin/route/${routeId}/boarding-points`);
+      const boardPoints = await boardRes.json();
+      document.getElementById("boardingPoints").innerHTML = boardPoints.map(p => `<div class="flex justify-between items-center p-2 bg-gray-50 rounded mb-1"><span>${p.point_name} (${p.time_offset_minutes} min before)</span><button onclick="deleteBoardingPoint(${p.id})" class="text-red-600 text-sm"><i class="fas fa-trash"></i></button></div>`).join('');
+      const dropRes = await fetch(`${API}/admin/route/${routeId}/dropping-points`);
+      const dropPoints = await dropRes.json();
+      document.getElementById("droppingPoints").innerHTML = dropPoints.map(p => `<div class="flex justify-between items-center p-2 bg-gray-50 rounded mb-1"><span>${p.point_name} (${p.time_offset_minutes} min after)</span><button onclick="deleteDroppingPoint(${p.id})" class="text-red-600 text-sm"><i class="fas fa-trash"></i></button></div>`).join('');
+    }
+
+    async function addBoardingPoint() {
+      const routeId = document.getElementById("pointRouteSelect").value;
+      const pointName = document.getElementById("newBoardingPoint").value;
+      const timeOffset = document.getElementById("boardingTimeOffset").value;
+      if (!routeId || !pointName) { alert("Select route and enter point name"); return; }
+      await fetch(`${API}/admin/add-boarding-point`, { method: "POST", headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ route_id: parseInt(routeId), point_name: pointName, time_offset_minutes: parseInt(timeOffset) || 0 }) });
+      showToast("Boarding point added", "success");
+      document.getElementById("newBoardingPoint").value = "";
+      document.getElementById("boardingTimeOffset").value = "";
+      loadPointsForRoute();
+    }
+
+    async function addDroppingPoint() {
+      const routeId = document.getElementById("pointRouteSelect").value;
+      const pointName = document.getElementById("newDroppingPoint").value;
+      const timeOffset = document.getElementById("droppingTimeOffset").value;
+      if (!routeId || !pointName) { alert("Select route and enter point name"); return; }
+      await fetch(`${API}/admin/add-dropping-point`, { method: "POST", headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ route_id: parseInt(routeId), point_name: pointName, time_offset_minutes: parseInt(timeOffset) || 0 }) });
+      showToast("Dropping point added", "success");
+      document.getElementById("newDroppingPoint").value = "";
+      document.getElementById("droppingTimeOffset").value = "";
+      loadPointsForRoute();
+    }
+
+    async function deleteBoardingPoint(id) { await fetch(`${API}/admin/delete-boarding-point/${id}`, { method: "DELETE" }); loadPointsForRoute(); showToast("Deleted", "success"); }
+    async function deleteDroppingPoint(id) { await fetch(`${API}/admin/delete-dropping-point/${id}`, { method: "DELETE" }); loadPointsForRoute(); showToast("Deleted", "success"); }
+
+    async function loadReports() {
+      const res = await fetch(`${API}/schedules`);
+      const schedules = await res.json();
+      const completed = schedules.filter(s => s.status === 'completed');
+      document.getElementById("reportsTable").innerHTML = completed.map(s => `<tr class="border-b"><td class="px-4 py-3">${s.source} → ${s.destination}</td><td class="px-4 py-3">${s.bus_name}</td><td class="px-4 py-3">${new Date(s.departure_datetime).toLocaleString()}</td><td class="px-4 py-3">${s.booked_count || 0}</td><td class="px-4 py-3">$${((s.booked_count || 0) * s.price).toFixed(2)}</td><td class="px-4 py-3"><button onclick="downloadReport(${s.schedule_id})" class="bg-purple-600 text-white px-3 py-1 rounded text-sm"><i class="fas fa-download"></i> Report</button></td></tr>`).join('');
+    }
+
+    function downloadReport(id) { window.open(`${API}/admin/schedule/${id}/report`, '_blank'); }
+
+    async function addBus() { const data = { bus_number: document.getElementById("busNumber").value, bus_name: document.getElementById("busName").value, total_seats: parseInt(document.getElementById("busSeats").value) }; await fetch(`${API}/admin/add-bus`, { method: "POST", headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); closeBusModal(); loadBuses(); showToast("Bus added", "success"); }
+    async function deleteBus(id) { if(confirm("Delete bus?")){ await fetch(`${API}/admin/bus/${id}`, { method: "DELETE" }); loadBuses(); showToast("Bus deleted", "success"); } }
+    async function addRoute() { const data = { source: document.getElementById("routeSource").value, destination: document.getElementById("routeDest").value, distance_km: parseFloat(document.getElementById("routeDistance").value), base_price: parseFloat(document.getElementById("routePrice").value) }; await fetch(`${API}/admin/add-route`, { method: "POST", headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); closeRouteModal(); loadRoutes(); showToast("Route added", "success"); }
+    async function deleteRoute(id) { if(confirm("Delete route?")){ await fetch(`${API}/admin/route/${id}`, { method: "DELETE" }); loadRoutes(); showToast("Route deleted", "success"); } }
+    async function createSchedule() { const data = { bus_id: parseInt(document.getElementById("scheduleBus").value), route_id: parseInt(document.getElementById("scheduleRoute").value), departure_datetime: document.getElementById("scheduleDeparture").value, arrival_datetime: document.getElementById("scheduleArrival").value, price: parseFloat(document.getElementById("schedulePrice").value) }; await fetch(`${API}/admin/add-schedule`, { method: "POST", headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); closeScheduleModal(); loadSchedules(); showToast("Schedule created", "success"); }
+
+    async function openScheduleModal() {
+      const busRes = await fetch(`${API}/buses`); const buses = await busRes.json();
+      const routeRes = await fetch(`${API}/routes`); const routes = await routeRes.json();
+      document.getElementById("scheduleBus").innerHTML = '<option value="">Select Bus</option>' + buses.map(b => `<option value="${b.bus_id}">${b.bus_name} (${b.bus_number}) - ${b.total_seats} seats</option>`).join('');
+      document.getElementById("scheduleRoute").innerHTML = '<option value="">Select Route</option>' + routes.map(r => `<option value="${r.route_id}">${r.source} → ${r.destination} - $${r.base_price}</option>`).join('');
+      document.getElementById("scheduleModal").classList.remove("hidden"); document.getElementById("scheduleModal").classList.add("flex");
+    }
+    function closeBusModal() { document.getElementById("busModal").classList.add("hidden"); document.getElementById("busModal").classList.remove("flex"); }
+    function closeRouteModal() { document.getElementById("routeModal").classList.add("hidden"); document.getElementById("routeModal").classList.remove("flex"); }
+    function closeScheduleModal() { document.getElementById("scheduleModal").classList.add("hidden"); document.getElementById("scheduleModal").classList.remove("flex"); }
+    function openBusModal() { document.getElementById("busModal").classList.remove("hidden"); document.getElementById("busModal").classList.add("flex"); }
+    function openRouteModal() { document.getElementById("routeModal").classList.remove("hidden"); document.getElementById("routeModal").classList.add("flex"); }
+
+    function getStatusColor(status) {
+      switch(status) { case 'scheduled': return 'bg-yellow-100 text-yellow-800'; case 'started': return 'bg-green-100 text-green-800'; case 'completed': return 'bg-gray-100 text-gray-800'; default: return 'bg-gray-100 text-gray-800'; }
+    }
+
+    document.getElementById("logoutBtn").addEventListener("click", () => { localStorage.clear(); location.href = "login.html"; });
+    showTab('dashboard');
+  </script>
+</body>
+</html>

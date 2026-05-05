@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TransitQ - Select Seats</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+</head>
+<body class="bg-gray-100">
+  <div class="min-h-screen p-6">
+    <div class="max-w-4xl mx-auto bg-white shadow rounded-lg p-6">
+      <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4">
+        <div>
+          <h1 class="text-2xl font-bold">Select Seats</h1>
+          <p id="route-info" class="text-sm text-gray-600"></p>
+        </div>
+        <button id="backBtn" class="px-4 py-2 bg-gray-800 text-white rounded hover:bg-gray-900">Back to routes</button>
+      </div>
+
+      <div id="seat-grid" class="grid grid-cols-5 gap-2"></div>
+
+      <div class="mt-4 flex flex-wrap gap-3 text-sm text-gray-700">
+        <span class="inline-flex items-center gap-2 px-3 py-2 rounded bg-green-100 text-green-800">■ Available</span>
+        <span class="inline-flex items-center gap-2 px-3 py-2 rounded bg-red-100 text-red-800">■ Booked</span>
+        <span class="inline-flex items-center gap-2 px-3 py-2 rounded bg-blue-100 text-blue-800">■ Selected</span>
+      </div>
+
+      <div class="mt-6 grid gap-4 sm:grid-cols-2">
+        <div>
+          <p class="text-gray-700">Selected seats: <span id="selected-count">0</span></p>
+          <p class="text-gray-700">Price per seat: <strong>$<span id="seat-price">0.00</span></strong></p>
+          <p class="text-gray-700">Total amount due: <strong>$<span id="total-price">0.00</span></strong></p>
+          <p id="booking-note" class="mt-2 text-sm text-red-600"></p>
+        </div>
+        <div class="space-y-2">
+          <label class="block text-sm text-gray-700">Amount to pay</label>
+          <input id="payment" type="number" min="0" step="0.01" class="w-full border rounded p-3" readonly />
+          <button id="payBtn" class="w-full px-4 py-3 bg-blue-600 text-white rounded hover:bg-blue-700">Pay & Book</button>
+          <p id="result" class="text-sm text-green-700"></p>
+        </div>
+      </div>
+
+      <div id="ticket-links" class="mt-4 text-sm"></div>
+    </div>
+  </div>
+
+  <script>
+    const API = "http://127.0.0.1:5000";
+    const routeId = localStorage.getItem("route");
+    const user = JSON.parse(localStorage.getItem("user") || "null");
+    const seatGrid = document.getElementById("seat-grid");
+    const selectedCountEl = document.getElementById("selected-count");
+    const totalPriceEl = document.getElementById("total-price");
+    const seatPriceEl = document.getElementById("seat-price");
+    const routeInfo = document.getElementById("route-info");
+    const bookingNote = document.getElementById("booking-note");
+    const resultEl = document.getElementById("result");
+    const ticketLinks = document.getElementById("ticket-links");
+    const backBtn = document.getElementById("backBtn");
+    const paymentInput = document.getElementById("payment");
+    const payBtn = document.getElementById("payBtn");
+    let selectedSeats = [];
+    let bookedSeats = [];
+    let routeData = null;
+    let bookingClosed = false;
+
+    if (!routeId || !user) {
+      location.href = "login.html";
+    }
+
+    backBtn.addEventListener("click", () => {
+      location.href = "dashboard.html";
+    });
+
+    function updateSelection() {
+      selectedCountEl.textContent = selectedSeats.length;
+      const total = selectedSeats.length * (routeData?.price || 0);
+      const totalFormatted = total.toFixed(2);
+      totalPriceEl.textContent = totalFormatted;
+      paymentInput.value = totalFormatted;
+      routeInfo.textContent = `${routeData?.source} → ${routeData?.destination} | ${routeData?.bus_name || "Bus"} | ${routeData?.departure} to ${routeData?.arrival}`;
+      seatPriceEl.textContent = (routeData?.price || 0).toFixed(2);
+    }
+
+    function toggleSeat(seat) {
+      if (bookingClosed || bookedSeats.includes(seat)) return;
+      if (selectedSeats.includes(seat)) {
+        selectedSeats = selectedSeats.filter((s) => s !== seat);
+      } else {
+        selectedSeats.push(seat);
+      }
+      renderSeats();
+      updateSelection();
+    }
+
+    function renderSeats() {
+      seatGrid.innerHTML = "";
+      const totalSeats = routeData?.total_seats || 40;
+      for (let seat = 1; seat <= totalSeats; seat++) {
+        const button = document.createElement("button");
+        button.innerText = seat;
+        button.className = "py-3 rounded text-white font-semibold";
+        if (bookedSeats.includes(seat)) {
+          button.style.background = "#dc2626";
+          button.disabled = true;
+        } else if (selectedSeats.includes(seat)) {
+          button.style.background = "#2563eb";
+        } else {
+          button.style.background = bookingClosed ? "#9ca3af" : "#10b981";
+          button.disabled = bookingClosed;
+        }
+        button.addEventListener("click", () => toggleSeat(seat));
+        seatGrid.appendChild(button);
+      }
+    }
+
+    function updateBookingState() {
+      if (!routeData || !routeData.departure) {
+        bookingClosed = true;
+        bookingNote.textContent = "Booking is unavailable at the moment.";
+        payBtn.disabled = true;
+        payBtn.classList.add("opacity-50", "cursor-not-allowed");
+        return;
+      }
+
+      const departure = new Date(routeData.departure.replace(" ", "T"));
+      if (Number.isNaN(departure.getTime())) {
+        bookingClosed = true;
+        bookingNote.textContent = "Invalid departure time. Booking unavailable.";
+        payBtn.disabled = true;
+        payBtn.classList.add("opacity-50", "cursor-not-allowed");
+        return;
+      }
+
+      const now = new Date();
+      const minutesUntilDeparture = (departure - now) / 60000;
+      bookingClosed = minutesUntilDeparture < 120;
+
+      if (bookingClosed) {
+        bookingNote.textContent = "Booking is closed 2 hours before departure.";
+        payBtn.disabled = true;
+        payBtn.classList.add("opacity-50", "cursor-not-allowed");
+      } else {
+        bookingNote.textContent = "Select one or more seats, then proceed to pay.";
+        payBtn.disabled = false;
+        payBtn.classList.remove("opacity-50", "cursor-not-allowed");
+      }
+    }
+
+    function loadRoute() {
+      fetch(`${API}/route/${routeId}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.message) {
+            alert(data.message);
+            location.href = "dashboard.html";
+            return;
+          }
+          routeData = data;
+          updateSelection();
+          updateBookingState();
+          return fetch(`${API}/seats/${routeId}`);
+        })
+        .then((res) => res.json())
+        .then((booked) => {
+          bookedSeats = booked;
+          renderSeats();
+        })
+        .catch((err) => alert("Unable to load route: " + err.message));
+    }
+
+    payBtn.addEventListener("click", () => {
+      if (bookingClosed) {
+        alert("Booking is closed for this route.");
+        return;
+      }
+      if (!selectedSeats.length) {
+        alert("Select at least one seat before paying.");
+        return;
+      }
+      const paymentAmount = parseFloat(paymentInput.value) || 0;
+      const totalPrice = parseFloat(totalPriceEl.textContent) || 0;
+      if (paymentAmount < totalPrice) {
+        alert("Payment amount must cover the total due.");
+        return;
+      }
+      fetch(`${API}/book`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          route_id: parseInt(routeId),
+          seat_numbers: selectedSeats,
+          user_id: user.id,
+          payment_amount: paymentAmount
+        })
+      })
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.booking_ids) {
+            resultEl.textContent = `Booked ${selectedSeats.length} seat(s) for $${data.total_amount.toFixed(2)}.`;
+            ticketLinks.innerHTML = data.booking_ids
+              .map((id) => `<div><a class="text-blue-600 hover:underline" target="_blank" href="${API}/ticket/${id}">Download ticket ${id}</a></div>`)
+              .join("");
+            selectedSeats = [];
+            loadRoute();
+          } else {
+            alert(data.message || "Booking failed");
+          }
+        })
+        .catch((err) => alert("Booking failed: " + err.message));
+    });
+
+    loadRoute();
+  </script>
+</body>
+</html>

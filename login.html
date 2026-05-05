@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TransitQ - Login & Sign Up</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+    * { font-family: 'Poppins', sans-serif; }
+    
+    body {
+      background: linear-gradient(135deg, #1e3a8a 0%, #312e81 50%, #4c1d95 100%);
+      min-height: 100vh;
+    }
+    
+    .glass-card {
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(10px);
+      border-radius: 2rem;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+      transition: transform 0.3s ease;
+    }
+    
+    .glass-card:hover { transform: translateY(-5px); }
+    
+    .input-group { position: relative; margin-bottom: 1.5rem; }
+    .input-group input {
+      width: 100%;
+      padding: 0.75rem 1rem 0.75rem 2.5rem;
+      border: 2px solid #e5e7eb;
+      border-radius: 0.75rem;
+      transition: all 0.3s ease;
+    }
+    .input-group input:focus {
+      outline: none;
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+    }
+    .input-group i {
+      position: absolute;
+      left: 0.75rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #9ca3af;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb, #1e40af);
+      transition: all 0.3s ease;
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px -5px rgba(37, 99, 235, 0.4);
+    }
+    .tab-btn { position: relative; transition: all 0.3s ease; cursor: pointer; }
+    .tab-btn.active { color: #2563eb; font-weight: 600; }
+    .tab-btn.active::after {
+      content: '';
+      position: absolute;
+      bottom: -8px;
+      left: 0;
+      width: 100%;
+      height: 3px;
+      background: linear-gradient(135deg, #2563eb, #1e40af);
+      border-radius: 3px;
+    }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in-up { animation: fadeInUp 0.6s ease-out; }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 1000;
+      animation: slideIn 0.3s ease;
+    }
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="relative min-h-screen flex items-center justify-center p-4">
+    <!-- Animated Background Decor -->
+    <div class="absolute inset-0 overflow-hidden">
+      <div class="absolute -top-40 -right-40 w-80 h-80 bg-blue-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse"></div>
+      <div class="absolute -bottom-40 -left-40 w-80 h-80 bg-purple-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse"></div>
+    </div>
+
+    <div class="glass-card w-full max-w-md p-8 fade-in-up relative z-10">
+      <!-- Logo and Brand -->
+      <div class="text-center mb-8">
+        <div class="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl mb-4 shadow-lg">
+          <i class="fas fa-bus-alt text-white text-3xl"></i>
+        </div>
+        <h1 class="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+          TransitQ
+        </h1>
+        <p class="text-gray-500 text-sm mt-2">Your Journey, Our Priority</p>
+      </div>
+      
+      <!-- Tab Switcher -->
+      <div class="flex gap-4 mb-8 border-b pb-2">
+        <button onclick="switchTab('login')" id="loginTab" class="tab-btn active flex-1 py-2 text-center font-semibold">
+          <i class="fas fa-sign-in-alt mr-2"></i> Login
+        </button>
+        <button onclick="switchTab('signup')" id="signupTab" class="tab-btn flex-1 py-2 text-center font-semibold text-gray-500">
+          <i class="fas fa-user-plus mr-2"></i> Sign Up
+        </button>
+      </div>
+      
+      <!-- Login Form -->
+      <div id="loginForm">
+        <form onsubmit="event.preventDefault(); login()">
+          <div class="input-group">
+            <input type="email" id="loginEmail" placeholder="Email address" required>
+            <i class="fas fa-envelope"></i>
+          </div>
+          <div class="input-group">
+            <input type="password" id="loginPassword" placeholder="Password" required>
+            <i class="fas fa-lock"></i>
+          </div>
+          <button type="submit" class="btn-primary w-full py-3 rounded-xl text-white font-semibold flex items-center justify-center gap-2">
+            <i class="fas fa-arrow-right-to-bracket"></i> Login to Account
+          </button>
+        </form>
+      </div>
+      
+      <!-- Signup Form -->
+      <div id="signupForm" class="hidden">
+        <form onsubmit="event.preventDefault(); signup()">
+          <div class="input-group">
+            <input type="text" id="signupName" placeholder="Full name" required>
+            <i class="fas fa-user"></i>
+          </div>
+          <div class="input-group">
+            <input type="email" id="signupEmail" placeholder="Email address" required>
+            <i class="fas fa-envelope"></i>
+          </div>
+          <div class="input-group">
+            <input type="password" id="signupPassword" placeholder="Password" required>
+            <i class="fas fa-lock"></i>
+          </div>
+          <div class="input-group">
+            <input type="password" id="confirmPassword" placeholder="Confirm password" required>
+            <i class="fas fa-check-circle"></i>
+          </div>
+          <button type="submit" class="btn-primary w-full py-3 rounded-xl text-white font-semibold flex items-center justify-center gap-2">
+            <i class="fas fa-user-plus"></i> Create Account
+          </button>
+        </form>
+      </div>
+      
+      <!-- Demo Credentials -->
+      <div class="mt-6 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl">
+        <p class="text-xs text-center text-gray-600 font-semibold mb-2">
+          <i class="fas fa-info-circle text-blue-500 mr-1"></i> Demo Credentials
+        </p>
+        <div class="text-xs text-gray-600 space-y-1">
+          <p><span class="font-semibold">Admin:</span> admin@gmail.com / admin123</p>
+          <p><span class="font-semibold">User:</span> user@example.com / user123</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer"></div>
+
+  <script>
+    const API = "http://127.0.0.1:5000";
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = `toast bg-white rounded-lg shadow-lg p-4 mb-2 min-w-[250px] border-l-4 ${type === 'success' ? 'border-green-500' : 'border-red-500'}`;
+      toast.innerHTML = `<div class="flex items-center gap-3"><i class="fas ${type === 'success' ? 'fa-check-circle text-green-500' : 'fa-exclamation-circle text-red-500'}"></i><span class="text-sm text-gray-700">${message}</span></div>`;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    function switchTab(tab) {
+      const loginForm = document.getElementById('loginForm');
+      const signupForm = document.getElementById('signupForm');
+      const loginTab = document.getElementById('loginTab');
+      const signupTab = document.getElementById('signupTab');
+      
+      if (tab === 'login') {
+        loginForm.classList.remove('hidden');
+        signupForm.classList.add('hidden');
+        loginTab.classList.add('active');
+        signupTab.classList.remove('active');
+        signupTab.classList.add('text-gray-500');
+        loginTab.classList.remove('text-gray-500');
+      } else {
+        loginForm.classList.add('hidden');
+        signupForm.classList.remove('hidden');
+        signupTab.classList.add('active');
+        loginTab.classList.remove('active');
+        signupTab.classList.remove('text-gray-500');
+        loginTab.classList.add('text-gray-500');
+      }
+    }
+
+    async function login() {
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+      
+      if (!email || !password) {
+        showToast('Please enter email and password', 'error');
+        return;
+      }
+      
+      try {
+        const response = await fetch(`${API}/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok && data.email) {
+          localStorage.setItem('user', JSON.stringify(data));
+          showToast(`Welcome back, ${data.name}! Redirecting...`, 'success');
+          setTimeout(() => {
+            if (data.role === 'admin') window.location.href = 'admin.html';
+            else window.location.href = 'dashboard.html';
+          }, 1000);
+        } else {
+          showToast(data.message || 'Invalid email or password', 'error');
+        }
+      } catch (error) {
+        showToast('Cannot connect to server. Make sure backend is running.', 'error');
+      }
+    }
+
+    async function signup() {
+      const name = document.getElementById('signupName').value;
+      const email = document.getElementById('signupEmail').value;
+      const password = document.getElementById('signupPassword').value;
+      const confirmPassword = document.getElementById('confirmPassword').value;
+      
+      if (!name || !email || !password) {
+        showToast('Please fill in all fields', 'error');
+        return;
+      }
+      if (password !== confirmPassword) {
+        showToast('Passwords do not match', 'error');
+        return;
+      }
+      if (password.length < 3) {
+        showToast('Password must be at least 3 characters', 'error');
+        return;
+      }
+      
+      try {
+        const response = await fetch(`${API}/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email, password })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+          showToast('Account created successfully! Please login.', 'success');
+          document.getElementById('signupName').value = '';
+          document.getElementById('signupEmail').value = '';
+          document.getElementById('signupPassword').value = '';
+          document.getElementById('confirmPassword').value = '';
+          setTimeout(() => {
+            switchTab('login');
+            document.getElementById('loginEmail').value = email;
+          }, 1500);
+        } else {
+          showToast(data.message || 'Signup failed', 'error');
+        }
+      } catch (error) {
+        showToast('Cannot connect to server', 'error');
+      }
+    }
+
+    document.getElementById('loginPassword').addEventListener('keypress', e => { if (e.key === 'Enter') login(); });
+    document.getElementById('confirmPassword').addEventListener('keypress', e => { if (e.key === 'Enter') signup(); });
+  </script>
+</body>
+</html>
